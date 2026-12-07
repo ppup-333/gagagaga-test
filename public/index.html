@@ -180,6 +180,96 @@
             opacity: 0.6;
             cursor: not-allowed;
         }
+        .admin-import-box {
+            background: #ebf8ff;
+            border: 1.5px solid #bee3f8;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .import-status-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 13.5px;
+            color: #2c5282;
+            margin-bottom: 8px;
+        }
+        .import-label {
+            font-weight: 700;
+            color: #2a4365;
+        }
+        .import-mode-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #2d3748;
+        }
+        .import-mode-option {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+            font-weight: 600;
+            margin-bottom: 0;
+        }
+        .import-mode-option input {
+            cursor: pointer;
+            margin: 0;
+        }
+        .import-mode-replace {
+            color: #c53030;
+        }
+        .import-action-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .import-file-input {
+            flex: 1 1 200px;
+            font-size: 13px;
+            color: #2d3748;
+            background: #ffffff;
+            border: 1px solid #cbd5e0;
+            border-radius: 6px;
+            padding: 5px 8px;
+        }
+        .import-btn {
+            background: #3182ce;
+            color: white;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            white-space: nowrap;
+        }
+        .import-btn:hover:not(:disabled) {
+            background: #2b6cb0;
+        }
+        .import-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .import-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .import-result-hint {
+            margin-top: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            min-height: 18px;
+        }
+        .import-result-hint:empty {
+            display: none;
+        }
 
         /* 句子式記帳表單區塊 */
         .sentence-card {
@@ -883,6 +973,28 @@
                     <span id="export-result-hint" class="export-result-hint"></span>
                 </div>
             </div>
+            <div class="admin-import-box">
+                <div class="import-status-line">
+                    <span class="import-label">📤 匯入帳目資料 (支援匯出之 CSV 檔)：</span>
+                </div>
+                <div class="import-mode-group">
+                    <label class="import-mode-option">
+                        <input type="radio" name="import-mode" value="append" checked>
+                        附加匯入（保留現有帳目）
+                    </label>
+                    <label class="import-mode-option import-mode-replace">
+                        <input type="radio" name="import-mode" value="replace">
+                        覆蓋匯入（先清空此空間現有帳目）
+                    </label>
+                </div>
+                <div class="import-action-line">
+                    <input type="file" id="import-csv-file" class="import-file-input" accept=".csv,text/csv" onchange="onImportFileChange()">
+                    <button id="btn-admin-import" class="import-btn" onclick="importAdminAccounts()" disabled>
+                        📤 匯入帳目 (CSV)
+                    </button>
+                </div>
+                <div id="import-result-hint" class="import-result-hint"></div>
+            </div>
         </div>
         
         <!-- 句子式記帳表單（項目換行自首字起顯示） -->
@@ -1137,6 +1249,7 @@
         document.getElementById('room-password').value = '';
         const exportHint = document.getElementById('export-result-hint');
         if (exportHint) exportHint.innerText = '';
+        resetAdminImportUi();
     }
 
     function showApp() {
@@ -1160,6 +1273,7 @@
             hideSettled = false;
             if (hideCheckbox) hideCheckbox.checked = false;
             selectedAccountIds.clear();
+            resetAdminImportUi();
         } else {
             adminBadge.classList.add('hidden');
             adminPanel.classList.add('hidden');
@@ -1239,6 +1353,105 @@
         } finally {
             btn.disabled = false;
             btn.innerHTML = originalText;
+        }
+    }
+
+    function resetAdminImportUi() {
+        const fileInput = document.getElementById('import-csv-file');
+        const btn = document.getElementById('btn-admin-import');
+        const hint = document.getElementById('import-result-hint');
+        const appendRadio = document.querySelector('input[name="import-mode"][value="append"]');
+        if (fileInput) fileInput.value = '';
+        if (btn) btn.disabled = true;
+        if (hint) hint.innerText = '';
+        if (appendRadio) appendRadio.checked = true;
+    }
+
+    function onImportFileChange() {
+        const fileInput = document.getElementById('import-csv-file');
+        const btn = document.getElementById('btn-admin-import');
+        const hint = document.getElementById('import-result-hint');
+        const hasFile = Boolean(fileInput && fileInput.files && fileInput.files.length > 0);
+        if (btn) btn.disabled = !hasFile;
+        if (hint) {
+            if (hasFile) {
+                hint.style.color = '#2b6cb0';
+                hint.innerText = `已選擇檔案：${fileInput.files[0].name}`;
+            } else {
+                hint.innerText = '';
+            }
+        }
+    }
+
+    async function importAdminAccounts() {
+        if (!isAdmin) return;
+        const fileInput = document.getElementById('import-csv-file');
+        const btn = document.getElementById('btn-admin-import');
+        const hint = document.getElementById('import-result-hint');
+        if (!fileInput || !fileInput.files || fileInput.files.length === 0) {
+            alert('請先選擇要匯入的 CSV 檔案！');
+            return;
+        }
+        if (!btn || btn.disabled) return;
+
+        const file = fileInput.files[0];
+        const modeEl = document.querySelector('input[name="import-mode"]:checked');
+        const mode = (modeEl && modeEl.value === 'replace') ? 'replace' : 'append';
+
+        const confirmMsg = mode === 'replace'
+            ? `⚠️ 注意：選擇「覆蓋匯入」會先永久刪除「${currentRoomName}」目前的所有 ${rawAccountsData.length} 筆帳目，再匯入「${file.name}」的資料！\n\n確定要執行覆蓋匯入嗎？`
+            : `確定要將「${file.name}」的帳目附加匯入到「${currentRoomName}」嗎？`;
+
+        if (!confirm(confirmMsg)) {
+            return;
+        }
+
+        btn.disabled = true;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '📤 匯入中...';
+        if (hint) {
+            hint.style.color = '#2b6cb0';
+            hint.innerText = '正在讀取並匯入帳目...';
+        }
+
+        try {
+            const csvContent = await file.text();
+            const res = await fetch('/api/admin/import', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'x-admin-password': 'iamadmin'
+                },
+                body: JSON.stringify({
+                    roomId: currentRoomId,
+                    mode,
+                    csvContent
+                })
+            });
+            const data = await res.json().catch(() => ({}));
+
+            if (!res.ok || !data.success) {
+                throw new Error(data.message || '匯入帳目失敗');
+            }
+
+            fileInput.value = '';
+            const appendRadio = document.querySelector('input[name="import-mode"][value="append"]');
+            if (appendRadio) appendRadio.checked = true;
+
+            if (hint) {
+                hint.style.color = '#2f855a';
+                hint.innerText = data.message || `已成功匯入 ${data.importedCount} 筆帳目！`;
+            }
+            await loadAccounts();
+        } catch (err) {
+            console.error('匯入帳目出錯', err);
+            if (hint) {
+                hint.style.color = '#e53e3e';
+                hint.innerText = err.message || '匯入失敗，請確認 CSV 格式後再試！';
+            }
+        } finally {
+            btn.innerHTML = originalText;
+            btn.disabled = !(fileInput && fileInput.files && fileInput.files.length > 0);
         }
     }
 

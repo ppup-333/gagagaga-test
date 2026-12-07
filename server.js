@@ -13,7 +13,7 @@ const ROOMS = [
     }
 ];
 
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
 app.use(express.static('public'));
 
 // 判斷是否有設定資料庫連線字串（例如 Render 上的 DATABASE_URL）
@@ -176,6 +176,166 @@ function formatAccountsCsv(accounts) {
     ]);
     const lines = [headers, ...rows].map(row => row.map(escapeCsvCell).join(','));
     return `\uFEFF${lines.join('\r\n')}`;
+}
+
+const IMPORT_CSV_HEADERS = ['欠款人', '被欠款人', '金額', '備註', '是否結清', '記錄者', '記錄時間'];
+
+// 建立帶 HTTP 狀態碼的驗證錯誤，區分資料格式錯誤 (400) 與系統錯誤 (500)
+function createValidationError(message) {
+    const err = new Error(message);
+    err.statusCode = 400;
+    return err;
+}
+
+// 解析符合 RFC 4180 的 CSV 字串（支援 UTF-8 BOM、引號內換行與雙引號跳脫）
+function parseCsvText(csvText) {
+    const cleanText = String(csvText || '').replace(/^\uFEFF/, '');
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+    let currentLine = 1;
+
+    for (let i = 0; i < cleanText.length; i++) {
+        const ch = cleanText[i];
+
+        if (inQuotes) {
+            if (ch === '"') {
+                if (cleanText[i + 1] === '"') {
+                    field += '"';
+                    i++;
+                } else {
+                    inQuotes = false;
+                }
+            } else {
+                if (ch === '\n') currentLine++;
+                field += ch;
+            }
+            continue;
+        }
+
+        if (ch === '"') {
+            if (field.length === 0) {
+                inQuotes = true;
+            } else {
+                field += ch;
+            }
+        } else if (ch === ',') {
+            row.push(field);
+            field = '';
+        } else if (ch === '\r' || ch === '\n') {
+            if (ch === '\r' && cleanText[i + 1] === '\n') {
+                i++;
+            }
+            row.push(field);
+            field = '';
+            if (!(row.length === 1 && row[0] === '')) {
+                rows.push(row);
+            }
+            row = [];
+            currentLine++;
+        } else {
+            field += ch;
+        }
+    }
+
+    if (inQuotes) {
+        throw createValidationError(`CSV 格式錯誤：第 ${currentLine} 行附近有未正確閉合的引號`);
+    }
+
+    if (field.length > 0 || row.length > 0) {
+        row.push(field);
+        if (!(row.length === 1 && row[0] === '')) {
+            rows.push(row);
+        }
+    }
+
+    return rows;
+}
+
+function parseSettledCell(rawValue) {
+    const normalized = String(rawValue ?? '').trim().toLowerCase();
+    if (normalized === '已結清' || normalized === 'true' || normalized === '1' || normalized === '是') {
+        return true;
+    }
+    if (normalized === '未結清' || normalized === 'false' || normalized === '0' || normalized === '否') {
+        return false;
+    }
+    return null;
+}
+
+// 解析並驗證由匯出功能產生的帳目 CSV 資料
+function parseImportedAccountsCsv(csvText) {
+    const rows = parseCsvText(csvText);
+    if (rows.length === 0) {
+        throw createValidationError('CSV 檔案內容為空');
+    }
+
+    const headerRow = rows[0].map(h => h.trim());
+    const headerIndex = new Map();
+    headerRow.forEach((name, idx) => {
+        if (name && !headerIndex.has(name)) {
+            headerIndex.set(name, idx);
+        }
+    });
+
+    const missingHeaders = IMPORT_CSV_HEADERS.filter(h => !headerIndex.has(h));
+    if (missingHeaders.length > 0) {
+        throw createValidationError(
+            `CSV 標題欄位不符，缺少：${missingHeaders.join('、')}（需包含：${IMPORT_CSV_HEADERS.join('、')}）`
+        );
+    }
+
+    if (rows.length < 2) {
+        throw createValidationError('CSV 檔案內沒有任何帳目資料列');
+    }
+
+    const fallbackTime = new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
+    const parsedRecords = [];
+
+    for (let i = 1; i < rows.length; i++) {
+        const row = rows[i];
+        const lineNum = i + 1;
+
+        if (row.length !== headerRow.length) {
+            throw createValidationError(`第 ${lineNum} 行的欄位數量（${row.length}）與標題列（${headerRow.length}）不符`);
+        }
+
+        const getCell = (colName) => row[headerIndex.get(colName)] ?? '';
+        const fromUser = getCell('欠款人').trim();
+        const toUser = getCell('被欠款人').trim();
+        const amountRaw = getCell('金額').trim().replace(/,/g, '');
+        const note = getCell('備註');
+        const settled = parseSettledCell(getCell('是否結清'));
+        const user = getCell('記錄者').trim() || fromUser;
+        const time = getCell('記錄時間').trim() || fallbackTime;
+
+        if (!fromUser) {
+            throw createValidationError(`第 ${lineNum} 行缺少「欠款人」`);
+        }
+
+        const amount = Number(amountRaw);
+        if (amountRaw === '' || !Number.isFinite(amount) || amount < 0) {
+            throw createValidationError(`第 ${lineNum} 行的「金額」格式不正確：${getCell('金額')}`);
+        }
+
+        if (settled === null) {
+            throw createValidationError(`第 ${lineNum} 行的「是否結清」格式不正確（應為「已結清」或「未結清」）`);
+        }
+
+        parsedRecords.push({
+            user,
+            fromUser,
+            toUser,
+            amount,
+            note,
+            settled,
+            time
+        });
+    }
+
+    // 匯出檔案依 id 降冪排列（最新在最上面），反轉後依序寫入可保留原有顯示順序
+    return parsedRecords.reverse();
 }
 
 // 4. 取得指定空間的帳目 API
@@ -444,6 +604,109 @@ app.get('/api/admin/export', async (req, res) => {
     } catch (err) {
         console.error('匯出帳目失敗：', err);
         res.status(500).json({ success: false, message: '匯出帳目失敗，請稍後再試' });
+    }
+});
+
+// 9. 管理員匯入帳目 API（完整匯入匯出功能產生之 CSV 檔案）
+app.post('/api/admin/import', async (req, res) => {
+    const adminPassword = req.body.adminPassword || req.headers['x-admin-password'];
+    if (adminPassword !== 'iamadmin') {
+        return res.status(403).json({ success: false, message: '權限不足：只有管理員才能匯入帳目資料！' });
+    }
+
+    const roomId = req.body.roomId || 'gaga';
+    const room = ROOMS.find(r => r.id === roomId);
+    if (!room) {
+        return res.status(400).json({ success: false, message: '找不到指定的記帳空間！' });
+    }
+
+    const mode = req.body.mode || 'append';
+    if (mode !== 'append' && mode !== 'replace') {
+        return res.status(400).json({ success: false, message: '無效的匯入模式！' });
+    }
+
+    const { csvContent } = req.body;
+    if (typeof csvContent !== 'string' || !csvContent.trim()) {
+        return res.status(400).json({ success: false, message: '請提供有效的 CSV 檔案內容！' });
+    }
+
+    let recordsToInsert;
+    try {
+        recordsToInsert = parseImportedAccountsCsv(csvContent);
+    } catch (err) {
+        return res.status(err.statusCode || 400).json({
+            success: false,
+            message: err.message || 'CSV 解析失敗，請確認檔案格式是否正確'
+        });
+    }
+
+    const buildImportResult = (replacedCount) => ({
+        success: true,
+        mode,
+        importedCount: recordsToInsert.length,
+        replacedCount,
+        message: mode === 'replace'
+            ? `已清空原 ${replacedCount} 筆資料並成功匯入 ${recordsToInsert.length} 筆帳目`
+            : `已成功匯入 ${recordsToInsert.length} 筆帳目`
+    });
+
+    if (!pool) {
+        let replacedCount = 0;
+        if (mode === 'replace') {
+            replacedCount = memoryAccounts.filter(item => item.roomId === roomId).length;
+            memoryAccounts = memoryAccounts.filter(item => item.roomId !== roomId);
+        }
+
+        recordsToInsert.forEach(rec => {
+            memoryAccounts.unshift({
+                id: (memoryIdCounter++).toString(),
+                roomId,
+                user: rec.user,
+                fromUser: rec.fromUser,
+                toUser: rec.toUser,
+                amount: rec.amount,
+                note: rec.note,
+                settled: rec.settled,
+                time: rec.time
+            });
+        });
+
+        return res.json(buildImportResult(replacedCount));
+    }
+
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+
+        let replacedCount = 0;
+        if (mode === 'replace') {
+            const delRes = await client.query('DELETE FROM accounts WHERE room_id = $1', [roomId]);
+            replacedCount = delRes.rowCount || 0;
+        }
+
+        const CHUNK_SIZE = 200;
+        for (let offset = 0; offset < recordsToInsert.length; offset += CHUNK_SIZE) {
+            const chunk = recordsToInsert.slice(offset, offset + CHUNK_SIZE);
+            const values = [];
+            const placeholders = chunk.map((rec, idx) => {
+                const base = idx * 8;
+                values.push(roomId, rec.user, rec.fromUser, rec.toUser, rec.amount, rec.note, rec.settled, rec.time);
+                return `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8})`;
+            });
+            await client.query(
+                `INSERT INTO accounts (room_id, user_name, from_user, to_user, amount, note, settled, time) VALUES ${placeholders.join(', ')}`,
+                values
+            );
+        }
+
+        await client.query('COMMIT');
+        res.json(buildImportResult(replacedCount));
+    } catch (err) {
+        await client.query('ROLLBACK');
+        console.error('匯入帳目失敗：', err);
+        res.status(500).json({ success: false, message: '匯入帳目失敗，請稍後再試' });
+    } finally {
+        client.release();
     }
 });
 
