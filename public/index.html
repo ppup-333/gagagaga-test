@@ -1,0 +1,1887 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>欠錢記帳本</title>
+    <style>
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; 
+            background: #f0f3f8; 
+            margin: 0; 
+            padding: 20px 12px; 
+            color: #2d3748; 
+        }
+        .container { 
+            max-width: 620px; 
+            margin: 0 auto; 
+            background: #ffffff; 
+            padding: 24px 20px; 
+            border-radius: 14px; 
+            box-shadow: 0 4px 18px rgba(0,0,0,0.06); 
+        }
+        h2 { text-align: center; color: #2b6cb0; margin-top: 0; margin-bottom: 20px; }
+        .hidden { display: none !important; }
+        
+        .form-group { margin-bottom: 16px; }
+        label { display: block; margin-bottom: 6px; font-weight: 600; color: #4a5568; font-size: 14px; }
+        
+        input[type="text"], input[type="number"], input[type="password"], select, textarea { 
+            width: 100%; 
+            padding: 10px 12px; 
+            border: 1.5px solid #e2e8f0; 
+            border-radius: 8px; 
+            box-sizing: border-box; 
+            font-size: 15px;
+            background-color: #fff;
+            color: #2d3748;
+            font-family: inherit;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+        select { cursor: pointer; }
+        textarea { 
+            resize: vertical; 
+            min-height: 70px; 
+            line-height: 1.5; 
+        }
+        select:focus, input:focus, textarea:focus { 
+            outline: none; 
+            border-color: #3182ce; 
+            box-shadow: 0 0 0 3px rgba(66, 153, 225, 0.2); 
+        }
+        
+        .btn { 
+            background: #3182ce; 
+            color: white; 
+            border: none; 
+            padding: 11px 16px; 
+            border-radius: 8px; 
+            cursor: pointer; 
+            width: 100%; 
+            font-size: 16px; 
+            font-weight: 600; 
+            transition: background 0.2s, transform 0.1s; 
+        }
+        .btn:hover { background: #2b6cb0; }
+        .btn:active { transform: translateY(1px); }
+
+        .header-flex { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+        .header-flex h2 { margin: 0; text-align: left; font-size: 22px; color: #1a202c; }
+        .logout-btn { 
+            background: #e53e3e; 
+            width: auto; 
+            padding: 6px 14px; 
+            font-size: 13px; 
+            border-radius: 6px;
+            border: none;
+            color: white;
+            cursor: pointer;
+        }
+        .logout-btn:hover { background: #c53030; }
+        
+        .user-status-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 14px;
+            color: #718096;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid #edf2f7;
+            flex-wrap: wrap;
+        }
+        .badge { 
+            display: inline-block; 
+            padding: 3px 10px; 
+            border-radius: 20px; 
+            background: #ebf8ff; 
+            color: #2b6cb0; 
+            font-size: 13px; 
+            font-weight: 600; 
+        }
+        .admin-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #feebc8;
+            color: #c05621;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        
+        /* 管理員提示區塊與匯出控制 */
+        .admin-banner {
+            background: #fffaf0;
+            border: 1px solid #feebc8;
+            color: #c05621;
+            padding: 10px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .admin-export-box {
+            background: #f0fff4;
+            border: 1.5px solid #c6f6d5;
+            border-radius: 8px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+        }
+        .export-status-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 6px;
+            font-size: 13.5px;
+            color: #276749;
+            margin-bottom: 10px;
+        }
+        .export-label {
+            font-weight: 700;
+            color: #22543d;
+        }
+        .export-count-text {
+            color: #4a5568;
+            font-size: 13px;
+        }
+        .export-action-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .export-result-hint {
+            font-size: 13px;
+            color: #2b6cb0;
+            font-weight: 500;
+        }
+        .export-btn {
+            background: #38a169;
+            color: white;
+            border: none;
+            padding: 7px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+        }
+        .export-btn:hover:not(:disabled) {
+            background: #2f855a;
+        }
+        .export-btn:active:not(:disabled) {
+            transform: translateY(1px);
+        }
+        .export-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        /* 句子式記帳表單區塊 */
+        .sentence-card {
+            background: #f7fafc;
+            border: 1.5px solid #edf2f7;
+            border-radius: 10px;
+            padding: 16px;
+            margin-bottom: 16px;
+        }
+        .sentence-inline-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            color: #2d3748;
+            margin-bottom: 14px;
+        }
+        .sentence-select {
+            flex: 1 1 110px;
+            min-width: 90px;
+            font-weight: bold;
+            color: #2b6cb0;
+            background-color: #ffffff;
+        }
+        .sentence-amount {
+            flex: 1 1 100px;
+            min-width: 85px;
+            font-weight: bold;
+            color: #c53030;
+        }
+        .sentence-connect {
+            white-space: nowrap;
+            color: #4a5568;
+            font-weight: 600;
+        }
+        
+        /* 換行顯示的項目區塊 */
+        .sentence-note-row {
+            margin-top: 10px;
+        }
+        .sentence-item-label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #4a5568;
+            font-size: 15px;
+        }
+
+        /* 帳目卡片 */
+        .item-card { 
+            background: #ffffff; 
+            border: 1.5px solid #edf2f7; 
+            padding: 14px 16px; 
+            border-radius: 10px; 
+            margin-bottom: 12px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: flex-start;
+            gap: 12px;
+            transition: all 0.2s;
+        }
+        .item-card.settled { 
+            background: #f0fff4; 
+            border-color: #c6f6d5; 
+            opacity: 0.75;
+        }
+        .item-card.settled .statement-main,
+        .item-card.settled .statement-item-line { 
+            text-decoration: line-through; 
+            color: #718096; 
+        }
+        .item-content { flex: 1; word-break: break-word; }
+        
+        /* 列表第一行：誰要給誰多少元 */
+        .statement-main {
+            font-size: 15px;
+            line-height: 1.6;
+            color: #2d3748;
+            margin-bottom: 6px;
+        }
+        /* 列表第二行：換行從第一個字開始顯示項目 */
+        .statement-item-line {
+            font-size: 14.5px;
+            line-height: 1.6;
+            color: #4a5568;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: baseline;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        .item-lead-text {
+            font-weight: 600;
+            color: #4a5568;
+            white-space: nowrap;
+        }
+        
+        .user-tag {
+            display: inline-block;
+            background: #ebf8ff;
+            color: #2b6cb0;
+            padding: 1px 8px;
+            border-radius: 6px;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .amount-tag {
+            color: #e53e3e;
+            font-weight: 800;
+            font-size: 16px;
+            margin: 0 2px;
+        }
+        /* 醒目的項目標籤樣式 */
+        .note-tag {
+            display: inline-block;
+            background: #fffbeb;
+            color: #92400e;
+            border: 1px solid #fde68a;
+            padding: 2px 10px;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 14px;
+            word-break: break-word;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        }
+        .item-card.settled .note-tag {
+            background: #edf2f7;
+            color: #718096;
+            border-color: #e2e8f0;
+        }
+        .meta { 
+            font-size: 12px; 
+            color: #a0aec0; 
+        }
+        
+        /* 卡片右側按鈕區域 */
+        .card-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        /* 結清核取方塊樣式 */
+        .settle-check {
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 13px;
+            color: #4a5568;
+            user-select: none;
+            white-space: nowrap;
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: #f7fafc;
+            border: 1px solid #edf2f7;
+            transition: all 0.2s;
+        }
+        .settle-check:hover:not(.disabled) {
+            background: #edf2f7;
+            border-color: #cbd5e0;
+        }
+        .settle-check input { cursor: pointer; width: 16px; height: 16px; margin: 0; }
+        
+        /* 非相關成員不可點擊樣式 */
+        .settle-check.disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+            background: #edf2f7;
+            border-color: #e2e8f0;
+        }
+        .settle-check.disabled input {
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        /* 管理員刪除按鈕 */
+        .delete-btn {
+            background: #fff5f5;
+            color: #e53e3e;
+            border: 1px solid #fed7d7;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .delete-btn:hover {
+            background: #e53e3e;
+            color: white;
+            border-color: #e53e3e;
+        }
+
+        /* 帳目列表標頭與成員頁籤 */
+        .accounts-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 8px;
+        }
+        .hide-settled-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 13.5px;
+            font-weight: 600;
+            color: #4a5568;
+            cursor: pointer;
+            user-select: none;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            margin-bottom: 0;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .hide-settled-label:hover {
+            background: #edf2f7;
+            border-color: #cbd5e0;
+        }
+        .hide-settled-label input {
+            cursor: pointer;
+            width: 15px;
+            height: 15px;
+            margin: 0;
+        }
+
+        /* 細項選取勾選框與批次結清操作列 */
+        .item-select-wrap {
+            display: flex;
+            align-items: flex-start;
+            padding-top: 3px;
+        }
+        .item-select-checkbox {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            margin: 0;
+            accent-color: #3182ce;
+        }
+        .item-select-checkbox:disabled {
+            cursor: not-allowed;
+            opacity: 0.4;
+        }
+        .item-card.selected-for-settle {
+            border-color: #63b3ed;
+            background: #ebf8ff;
+            box-shadow: 0 2px 6px rgba(49, 130, 206, 0.14);
+        }
+        .batch-settle-bar {
+            position: sticky;
+            top: 8px;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            background: #ebf8ff;
+            border: 1.5px solid #90cdf4;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin-bottom: 12px;
+            box-shadow: 0 4px 12px rgba(49, 130, 206, 0.15);
+        }
+        .batch-settle-info {
+            font-size: 14px;
+            font-weight: 600;
+            color: #2c5282;
+        }
+        .batch-settle-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .batch-clear-btn {
+            background: #ffffff;
+            color: #4a5568;
+            border: 1px solid #cbd5e0;
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .batch-clear-btn:hover {
+            background: #edf2f7;
+        }
+        .batch-settle-btn {
+            background: #38a169;
+            color: #ffffff;
+            border: none;
+            padding: 7px 18px;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 2px 4px rgba(56, 161, 105, 0.25);
+        }
+        .batch-settle-btn:hover {
+            background: #2f855a;
+        }
+        .batch-settle-btn:active {
+            transform: translateY(1px);
+        }
+
+        /* 結清確認視窗 */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(26, 32, 44, 0.55);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+            z-index: 1000;
+        }
+        .modal-dialog {
+            background: #ffffff;
+            width: 100%;
+            max-width: 520px;
+            max-height: 85vh;
+            border-radius: 14px;
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-header {
+            padding: 16px 20px;
+            border-bottom: 1px solid #edf2f7;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f7fafc;
+        }
+        .modal-header h3 {
+            margin: 0;
+            font-size: 18px;
+            color: #1a202c;
+        }
+        .modal-close-btn {
+            background: transparent;
+            border: none;
+            font-size: 20px;
+            line-height: 1;
+            color: #718096;
+            cursor: pointer;
+            padding: 4px 6px;
+            border-radius: 6px;
+        }
+        .modal-close-btn:hover {
+            background: #edf2f7;
+            color: #2d3748;
+        }
+        .modal-body {
+            padding: 16px 20px;
+            overflow-y: auto;
+            flex: 1;
+        }
+        .modal-desc {
+            margin: 0 0 12px 0;
+            font-size: 14px;
+            color: #4a5568;
+        }
+        .modal-item-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .modal-item-card {
+            background: #f7fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 10px 12px;
+        }
+        .modal-item-main {
+            font-size: 14.5px;
+            color: #2d3748;
+            margin-bottom: 4px;
+            line-height: 1.5;
+        }
+        .modal-item-note {
+            font-size: 13.5px;
+            color: #4a5568;
+            margin-bottom: 4px;
+        }
+        .modal-item-meta {
+            font-size: 12px;
+            color: #a0aec0;
+        }
+        .modal-summary-box {
+            background: #f7fafc;
+            border: 1.5px solid #cbd5e0;
+            border-radius: 10px;
+            padding: 12px 14px;
+        }
+        .modal-summary-title {
+            font-size: 14px;
+            font-weight: 700;
+            color: #2d3748;
+            margin-bottom: 10px;
+        }
+        .modal-summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+            text-align: right;
+            background: #ffffff;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .modal-summary-table th,
+        .modal-summary-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #edf2f7;
+            white-space: nowrap;
+        }
+        .modal-summary-table th:first-child,
+        .modal-summary-table td:first-child {
+            text-align: left;
+        }
+        .modal-summary-table th {
+            background: #edf2f7;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 12.5px;
+        }
+        .modal-summary-table th.modal-net-col {
+            background: #ebf8ff;
+            color: #2b6cb0;
+            font-weight: 700;
+        }
+        .modal-summary-table td.modal-net-col {
+            background: #f8fbff;
+        }
+        .modal-summary-table tfoot td {
+            font-weight: 700;
+            background: #f7fafc;
+            border-top: 2px solid #cbd5e0;
+            border-bottom: none;
+        }
+        .modal-summary-table tfoot td.modal-net-col {
+            background: #ebf8ff;
+        }
+        .modal-net-pill {
+            display: inline-block;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 15px;
+            font-weight: 800;
+            letter-spacing: 0.2px;
+        }
+        .modal-net-pill.pos {
+            background: #c6f6d5;
+            color: #22543d;
+        }
+        .modal-net-pill.neg {
+            background: #fed7d7;
+            color: #9b2c2c;
+        }
+        .modal-net-pill.zero {
+            background: #edf2f7;
+            color: #4a5568;
+        }
+        .modal-footer {
+            padding: 14px 20px;
+            border-top: 1px solid #edf2f7;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            background: #f7fafc;
+        }
+        .modal-btn-cancel {
+            background: #ffffff;
+            color: #4a5568;
+            border: 1px solid #cbd5e0;
+            padding: 9px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .modal-btn-cancel:hover:not(:disabled) {
+            background: #edf2f7;
+        }
+        .modal-btn-confirm {
+            background: #38a169;
+            color: #ffffff;
+            border: none;
+            padding: 9px 20px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .modal-btn-confirm:hover:not(:disabled) {
+            background: #2f855a;
+        }
+        .modal-btn-confirm:disabled, .modal-btn-cancel:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+        .tabs-container {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            overflow-x: auto;
+            padding: 4px 2px 8px 2px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .tab-btn {
+            background: #edf2f7;
+            color: #4a5568;
+            border: none;
+            padding: 6px 16px;
+            border-radius: 20px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .tab-btn:hover {
+            background: #e2e8f0;
+            color: #2d3748;
+        }
+        .tab-btn.active {
+            background: #3182ce;
+            color: #ffffff;
+            box-shadow: 0 2px 6px rgba(49, 130, 206, 0.35);
+        }
+
+        /* 單一成員記帳總表（可收折卡片） */
+        .summary-section {
+            background: #f7fafc;
+            border: 1.5px solid #e2e8f0;
+            border-radius: 10px;
+            margin-bottom: 16px;
+            overflow: hidden;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+            transition: all 0.2s;
+        }
+        .summary-toggle-btn {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 11px 16px;
+            background: #edf2f7;
+            border: none;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 700;
+            color: #2b6cb0;
+            text-align: left;
+            transition: background 0.2s;
+        }
+        .summary-toggle-btn:hover {
+            background: #e2e8f0;
+        }
+        .summary-toggle-arrow {
+            font-size: 12px;
+            color: #718096;
+            font-weight: 600;
+        }
+        .summary-content {
+            padding: 12px 16px 14px 16px;
+            background: #ffffff;
+        }
+        .summary-filter-row {
+            display: flex;
+            justify-content: flex-end;
+            align-items: center;
+            margin-bottom: 10px;
+            font-size: 13px;
+            color: #718096;
+        }
+        .summary-filter-label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+        }
+        .summary-filter-label input {
+            cursor: pointer;
+            width: 14px;
+            height: 14px;
+            margin: 0;
+        }
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13.5px;
+            text-align: right;
+        }
+        .summary-table th, .summary-table td {
+            padding: 9px 10px;
+            border-bottom: 1px solid #edf2f7;
+            white-space: nowrap;
+        }
+        .summary-table th:first-child, .summary-table td:first-child {
+            text-align: left;
+        }
+        .summary-table th {
+            background: #f7fafc;
+            color: #4a5568;
+            font-weight: 600;
+            font-size: 13px;
+        }
+        .summary-table tfoot td {
+            font-weight: 700;
+            background: #f8fafc;
+            border-top: 2px solid #cbd5e0;
+            border-bottom: none;
+        }
+        .pos-val {
+            color: #38a169;
+            font-weight: 700;
+        }
+        .neg-val {
+            color: #e53e3e;
+            font-weight: 700;
+        }
+        .zero-val {
+            color: #718096;
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- 登入畫面 -->
+    <div id="login-section">
+        <h2>欠錢記帳本</h2>
+        <div class="form-group">
+            <label for="room-select">1. 選擇記帳空間</label>
+            <select id="room-select" onchange="onRoomChange()">
+                <option value="" disabled selected>載入中...</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="user-select">2. 選擇成員身分</label>
+            <select id="user-select">
+                <option value="" disabled selected>請先選擇記帳空間</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label for="room-password">3. 空間密碼</label>
+            <input type="password" id="room-password" placeholder="請輸入該空間密碼" onkeydown="if(event.key==='Enter') login()">
+        </div>
+        <button class="btn" onclick="login()">進入記帳本</button>
+    </div>
+
+    <!-- 記帳主畫面 -->
+    <div id="app-section" class="hidden">
+        <div class="header-flex">
+            <h2 id="current-room-title">記帳本</h2>
+            <button class="logout-btn" onclick="logout()">登出</button>
+        </div>
+        
+        <div class="user-status-bar">
+            <span>空間：<span id="current-room-display" class="badge"></span></span>
+            <span>・</span>
+            <span>目前身分：<strong id="current-user-display" style="color: #2d3748;"></strong></span>
+            <span id="admin-badge-indicator" class="admin-badge hidden">👑 管理員</span>
+        </div>
+
+        <!-- 管理員模式面板（提示橫幅與匯出控制區塊） -->
+        <div id="admin-panel" class="hidden">
+            <div class="admin-banner">
+                <span>👑 <strong>管理員模式已啟用</strong>：您可在此空間檢視帳目列表並直接進行刪除操作。</span>
+            </div>
+            <div class="admin-export-box">
+                <div class="export-status-line">
+                    <span class="export-label">📥 匯出帳目資料 (包含已結清與未結清)：</span>
+                    <span id="export-count-text" class="export-count-text">載入中...</span>
+                </div>
+                <div class="export-action-line">
+                    <button id="btn-admin-export" class="export-btn" onclick="exportAdminAccounts()">
+                        📥 匯出全部帳目 (CSV)
+                    </button>
+                    <span id="export-result-hint" class="export-result-hint"></span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 句子式記帳表單（項目換行自首字起顯示） -->
+        <div id="add-account-section">
+            <div class="sentence-card">
+                <div class="sentence-inline-row">
+                    <select id="from-user-select" class="sentence-select" title="付款人"></select>
+                    <span class="sentence-connect">要給</span>
+                    <select id="to-user-select" class="sentence-select" title="收款人"></select>
+                    <input type="number" id="amount" class="sentence-amount" placeholder="金額" min="1">
+                    <span class="sentence-connect">元</span>
+                </div>
+                
+                <div class="sentence-note-row">
+                    <label for="note" class="sentence-item-label">項目是（必填）：</label>
+                    <textarea id="note" placeholder="請輸入項目說明（必填，例如：代買午餐、宵夜、高鐵票...）"></textarea>
+                </div>
+            </div>
+            <button class="btn" onclick="addAccount()">新增一筆帳</button>
+            <hr style="margin: 24px 0 16px 0; border: 0; border-top: 1px solid #edf2f7;">
+        </div>
+        
+        <div class="accounts-header">
+            <h3 style="margin: 0; color: #2d3748; font-size: 17px;">帳目列表</h3>
+            <label id="hide-settled-label" class="hide-settled-label hidden" title="勾選後不顯示已結清的細項">
+                <input type="checkbox" id="hide-settled-checkbox" onchange="onHideSettledChange()">
+                隱藏「已結清」項目
+            </label>
+        </div>
+
+        <!-- 成員切換頁籤（包含全部與各成員） -->
+        <div id="member-tabs-container" class="tabs-container"></div>
+
+        <!-- 單一成員記帳總表（預設隱藏，點擊展開） -->
+        <div id="member-summary-section" class="summary-section hidden">
+            <button id="toggle-summary-btn" class="summary-toggle-btn" onclick="toggleSummaryCollapse()">
+                <span id="summary-toggle-title">📊 記帳總表</span>
+                <span id="summary-toggle-arrow" class="summary-toggle-arrow">▼ 點擊展開</span>
+            </button>
+            <div id="member-summary-content" class="summary-content hidden">
+                <div class="summary-filter-row">
+                    <label class="summary-filter-label" title="勾選時僅計算尚未結清之欠款">
+                        <input type="checkbox" id="summary-unsettled-only" checked onchange="renderSummaryTable()">
+                        僅統計未結清帳目
+                    </label>
+                </div>
+                <div class="table-responsive">
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>對象成員</th>
+                                <th>支出</th>
+                                <th>收回</th>
+                                <th>實收</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-table-body"></tbody>
+                        <tfoot id="summary-table-foot"></tfoot>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- 批次結清操作列（一般成員勾選項目後顯示） -->
+        <div id="batch-settle-bar" class="batch-settle-bar hidden">
+            <span id="batch-settle-info" class="batch-settle-info">已勾選 0 筆項目</span>
+            <div class="batch-settle-actions">
+                <button type="button" class="batch-clear-btn" onclick="clearBatchSelection()">取消選取</button>
+                <button type="button" id="batch-settle-btn" class="batch-settle-btn" onclick="openSettleConfirmModal()">結清</button>
+            </div>
+        </div>
+
+        <div id="accounts-list">載入中...</div>
+    </div>
+</div>
+
+<!-- 批次結清確認視窗 -->
+<div id="settle-confirm-modal" class="modal-backdrop hidden" onclick="onModalBackdropClick(event)">
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="settle-modal-title">
+        <div class="modal-header">
+            <h3 id="settle-modal-title">確認結清帳目</h3>
+            <button type="button" class="modal-close-btn" onclick="closeSettleConfirmModal()" aria-label="關閉">&times;</button>
+        </div>
+        <div class="modal-body">
+            <p class="modal-desc">請確認以下勾選項目的詳細資料與明細統計：</p>
+            <div id="settle-modal-items" class="modal-item-list"></div>
+            <div id="settle-modal-summary" class="modal-summary-box"></div>
+        </div>
+        <div class="modal-footer">
+            <button type="button" id="modal-cancel-btn" class="modal-btn-cancel" onclick="closeSettleConfirmModal()">取消</button>
+            <button type="button" id="modal-confirm-settle-btn" class="modal-btn-confirm" onclick="confirmBatchSettle()">確認結清</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let roomsData = [];
+    let currentRoomId = '';
+    let currentRoomName = '';
+    let currentUser = '';
+    let isAdmin = false;
+    let rawAccountsData = [];
+    let currentSelectedTab = 'ALL';
+    let isSummaryExpanded = false;
+    let hideSettled = false;
+    let selectedAccountIds = new Set();
+    let isBatchSettling = false;
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeSettleConfirmModal();
+        }
+    });
+
+    window.onload = async () => {
+        await fetchRooms();
+        const savedRoomId = localStorage.getItem('accounting_room_id');
+        const savedRoomName = localStorage.getItem('accounting_room_name');
+        const savedUser = localStorage.getItem('accounting_user');
+        const isAuth = localStorage.getItem('accounting_auth');
+        isAdmin = (localStorage.getItem('accounting_is_admin') === 'true');
+
+        if (savedRoomId && savedUser && isAuth === 'true') {
+            currentRoomId = savedRoomId;
+            currentRoomName = savedRoomName || '記帳本';
+            currentUser = savedUser;
+            showApp();
+        }
+    };
+
+    async function fetchRooms() {
+        try {
+            const res = await fetch('/api/rooms');
+            roomsData = await res.json();
+            const roomSelect = document.getElementById('room-select');
+            
+            if (!roomsData || roomsData.length === 0) {
+                roomSelect.innerHTML = '<option value="" disabled>目前無可用空間</option>';
+                return;
+            }
+
+            roomSelect.innerHTML = roomsData.map(r => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join('');
+            onRoomChange();
+        } catch (err) {
+            console.error('載入空間清單失敗', err);
+            document.getElementById('room-select').innerHTML = '<option value="" disabled>無法載入空間</option>';
+        }
+    }
+
+    function onRoomChange() {
+        const roomSelect = document.getElementById('room-select');
+        const selectedRoomId = roomSelect.value;
+        const room = roomsData.find(r => r.id === selectedRoomId);
+        const userSelect = document.getElementById('user-select');
+
+        if (room && room.members && room.members.length > 0) {
+            userSelect.innerHTML = room.members.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        } else {
+            userSelect.innerHTML = '<option value="" disabled>無可用成員</option>';
+        }
+    }
+
+    function updateFormMemberSelectors() {
+        const room = roomsData.find(r => r.id === currentRoomId);
+        if (!room || !room.members) return;
+
+        const fromSelect = document.getElementById('from-user-select');
+        const toSelect = document.getElementById('to-user-select');
+
+        const optionsHtml = room.members.map(m => `<option value="${escapeHtml(m)}">${escapeHtml(m)}</option>`).join('');
+        fromSelect.innerHTML = optionsHtml;
+        toSelect.innerHTML = optionsHtml;
+
+        // 填寫帳目的成員選單都預設選擇登入者自己
+        if (room.members.includes(currentUser)) {
+            fromSelect.value = currentUser;
+            toSelect.value = currentUser;
+        } else if (room.members.length >= 2) {
+            fromSelect.value = room.members[0];
+            toSelect.value = room.members[1];
+        }
+    }
+
+    async function login() {
+        const roomId = document.getElementById('room-select').value;
+        const user = document.getElementById('user-select').value;
+        const password = document.getElementById('room-password').value.trim();
+
+        if (!roomId || !user) {
+            alert('請選擇空間與成員身分！');
+            return;
+        }
+
+        if (!password) {
+            alert('請輸入空間密碼！');
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ roomId, user, password })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                currentRoomId = data.roomId;
+                currentRoomName = data.roomName;
+                currentUser = data.user;
+                isAdmin = Boolean(data.isAdmin);
+
+                localStorage.setItem('accounting_room_id', currentRoomId);
+                localStorage.setItem('accounting_room_name', currentRoomName);
+                localStorage.setItem('accounting_user', currentUser);
+                localStorage.setItem('accounting_auth', 'true');
+                localStorage.setItem('accounting_is_admin', isAdmin ? 'true' : 'false');
+
+                document.getElementById('room-password').value = '';
+                showApp();
+            } else {
+                alert(data.message || '登入失敗');
+            }
+        } catch (err) {
+            alert('網路或伺服器連線異常，請稍後再試！');
+        }
+    }
+
+    function logout() {
+        localStorage.removeItem('accounting_room_id');
+        localStorage.removeItem('accounting_room_name');
+        localStorage.removeItem('accounting_user');
+        localStorage.removeItem('accounting_auth');
+        localStorage.removeItem('accounting_is_admin');
+        currentRoomId = '';
+        currentRoomName = '';
+        currentUser = '';
+        isAdmin = false;
+        currentSelectedTab = 'ALL';
+        isSummaryExpanded = false;
+        hideSettled = false;
+        selectedAccountIds.clear();
+        rawAccountsData = [];
+
+        const hideCheckbox = document.getElementById('hide-settled-checkbox');
+        if (hideCheckbox) hideCheckbox.checked = false;
+        closeSettleConfirmModal(true);
+        updateBatchSettleBar();
+
+        document.getElementById('app-section').classList.add('hidden');
+        document.getElementById('login-section').classList.remove('hidden');
+        document.getElementById('room-password').value = '';
+        const exportHint = document.getElementById('export-result-hint');
+        if (exportHint) exportHint.innerText = '';
+    }
+
+    function showApp() {
+        document.getElementById('login-section').classList.add('hidden');
+        document.getElementById('app-section').classList.remove('hidden');
+        document.getElementById('current-room-title').innerText = currentRoomName;
+        document.getElementById('current-room-display').innerText = currentRoomName;
+        document.getElementById('current-user-display').innerText = currentUser;
+
+        const adminBadge = document.getElementById('admin-badge-indicator');
+        const adminPanel = document.getElementById('admin-panel');
+        const addSection = document.getElementById('add-account-section');
+        const hideSettledLabel = document.getElementById('hide-settled-label');
+        const hideCheckbox = document.getElementById('hide-settled-checkbox');
+
+        if (isAdmin) {
+            adminBadge.classList.remove('hidden');
+            adminPanel.classList.remove('hidden');
+            addSection.classList.add('hidden'); // 管理員隱藏新增帳目表單
+            if (hideSettledLabel) hideSettledLabel.classList.add('hidden');
+            hideSettled = false;
+            if (hideCheckbox) hideCheckbox.checked = false;
+            selectedAccountIds.clear();
+        } else {
+            adminBadge.classList.add('hidden');
+            adminPanel.classList.add('hidden');
+            addSection.classList.remove('hidden');
+            if (hideSettledLabel) hideSettledLabel.classList.remove('hidden');
+        }
+
+        updateBatchSettleBar();
+        updateFormMemberSelectors();
+        loadAccounts();
+    }
+
+    function updateAdminExportSummary() {
+        const countEl = document.getElementById('export-count-text');
+        if (!countEl || !isAdmin) return;
+        const total = rawAccountsData.length;
+        const settledCount = rawAccountsData.filter(item => item.settled).length;
+        const unsettledCount = total - settledCount;
+        countEl.innerText = `目前共 ${total} 筆（未結清 ${unsettledCount} 筆 / 已結清 ${settledCount} 筆）`;
+    }
+
+    async function exportAdminAccounts() {
+        if (!isAdmin) return;
+        const btn = document.getElementById('btn-admin-export');
+        const hint = document.getElementById('export-result-hint');
+        if (!btn || btn.disabled) return;
+
+        btn.disabled = true;
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '📥 匯出中...';
+        if (hint) {
+            hint.style.color = '#2b6cb0';
+            hint.innerText = '正在產生匯出檔案...';
+        }
+
+        try {
+            const res = await fetch(`/api/admin/export?roomId=${encodeURIComponent(currentRoomId)}`, {
+                method: 'GET',
+                headers: { 'x-admin-password': 'iamadmin' }
+            });
+
+            if (!res.ok) {
+                const errData = await res.json().catch(() => ({}));
+                throw new Error(errData.message || '匯出帳目失敗');
+            }
+
+            const blob = await res.blob();
+            const disposition = res.headers.get('Content-Disposition') || '';
+            let filename = `accounts-${currentRoomId}.csv`;
+            const utf8Match = disposition.match(/filename\*=UTF-8''([^;]+)/i);
+            const asciiMatch = disposition.match(/filename="([^"]+)"/i);
+            if (utf8Match && utf8Match[1]) {
+                filename = decodeURIComponent(utf8Match[1]);
+            } else if (asciiMatch && asciiMatch[1]) {
+                filename = asciiMatch[1];
+            }
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            if (hint) {
+                hint.style.color = '#2f855a';
+                hint.innerText = `已成功匯出全部 ${rawAccountsData.length} 筆帳目！`;
+            }
+        } catch (err) {
+            console.error('匯出帳目出錯', err);
+            if (hint) {
+                hint.style.color = '#e53e3e';
+                hint.innerText = err.message || '匯出失敗，請稍後再試！';
+            }
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+
+    async function loadAccounts() {
+        try {
+            const res = await fetch(`/api/accounts?roomId=${encodeURIComponent(currentRoomId)}`);
+            rawAccountsData = await res.json();
+            if (!Array.isArray(rawAccountsData)) {
+                rawAccountsData = [];
+            }
+
+            updateAdminExportSummary();
+            renderMemberTabs();
+            renderFilteredAccounts();
+
+            const summarySection = document.getElementById('member-summary-section');
+            if (currentSelectedTab !== 'ALL') {
+                if (summarySection) summarySection.classList.remove('hidden');
+                renderSummaryTable();
+            } else {
+                if (summarySection) summarySection.classList.add('hidden');
+            }
+        } catch (err) {
+            document.getElementById('accounts-list').innerHTML = '<p style="text-align:center; color:#e53e3e;">載入帳目失敗，請重新整理頁面</p>';
+        }
+    }
+
+    function renderMemberTabs() {
+        const tabsContainer = document.getElementById('member-tabs-container');
+        if (!tabsContainer) return;
+
+        const room = roomsData.find(r => r.id === currentRoomId);
+        const members = (room && room.members) ? room.members : [];
+
+        if (currentSelectedTab !== 'ALL' && !members.includes(currentSelectedTab)) {
+            currentSelectedTab = 'ALL';
+        }
+
+        let tabsHtml = `
+            <button type="button" class="tab-btn ${currentSelectedTab === 'ALL' ? 'active' : ''}" onclick="selectTab('ALL')">
+                全部
+            </button>
+        `;
+
+        members.forEach(m => {
+            tabsHtml += `
+                <button type="button" class="tab-btn ${currentSelectedTab === m ? 'active' : ''}" onclick="selectTab('${escapeHtml(m)}')">
+                    ${escapeHtml(m)}
+                </button>
+            `;
+        });
+
+        tabsContainer.innerHTML = tabsHtml;
+    }
+
+    function selectTab(tabName) {
+        currentSelectedTab = tabName;
+        // 選擇單一成員時，總表預設保持隱藏，需點擊展開
+        isSummaryExpanded = false;
+        const summaryContent = document.getElementById('member-summary-content');
+        const toggleArrow = document.getElementById('summary-toggle-arrow');
+        if (summaryContent) summaryContent.classList.add('hidden');
+        if (toggleArrow) toggleArrow.innerText = '▼ 點擊展開';
+
+        const summarySection = document.getElementById('member-summary-section');
+        if (currentSelectedTab === 'ALL') {
+            if (summarySection) summarySection.classList.add('hidden');
+        } else {
+            if (summarySection) {
+                summarySection.classList.remove('hidden');
+                const summaryTitle = document.getElementById('summary-toggle-title');
+                if (summaryTitle) summaryTitle.innerText = `📊 ${currentSelectedTab} 的記帳總表`;
+            }
+            renderSummaryTable();
+        }
+
+        renderMemberTabs();
+        renderFilteredAccounts();
+    }
+
+    function toggleSummaryCollapse() {
+        isSummaryExpanded = !isSummaryExpanded;
+        const summaryContent = document.getElementById('member-summary-content');
+        const toggleArrow = document.getElementById('summary-toggle-arrow');
+        if (!summaryContent || !toggleArrow) return;
+
+        if (isSummaryExpanded) {
+            summaryContent.classList.remove('hidden');
+            toggleArrow.innerText = '▲ 點擊收起';
+            renderSummaryTable();
+        } else {
+            summaryContent.classList.add('hidden');
+            toggleArrow.innerText = '▼ 點擊展開';
+        }
+    }
+
+    function renderSummaryTable() {
+        if (currentSelectedTab === 'ALL') return;
+
+        const room = roomsData.find(r => r.id === currentRoomId);
+        if (!room || !room.members) return;
+
+        const M = currentSelectedTab;
+        const otherMembers = room.members.filter(m => m !== M);
+
+        const unsettledCheckbox = document.getElementById('summary-unsettled-only');
+        const unsettledOnly = unsettledCheckbox ? unsettledCheckbox.checked : true;
+
+        const targetAccounts = unsettledOnly ? rawAccountsData.filter(item => !item.settled) : rawAccountsData;
+
+        let totalExpense = 0;
+        let totalReceived = 0;
+
+        const tbody = document.getElementById('summary-table-body');
+        const tfoot = document.getElementById('summary-table-foot');
+        if (!tbody || !tfoot) return;
+
+        let rowsHtml = '';
+
+        otherMembers.forEach(O => {
+            let expense = 0;
+            let received = 0;
+
+            targetAccounts.forEach(item => {
+                const from = item.fromUser || item.user;
+                const to = item.toUser || '';
+                const amount = Number(item.amount) || 0;
+
+                if (from === M && to === O) {
+                    expense += amount;
+                } else if (from === O && to === M) {
+                    received += amount;
+                }
+            });
+
+            const net = received - expense; // 實收：收回 - 支出
+            totalExpense += expense;
+            totalReceived += received;
+
+            let netClass = 'zero-val';
+            let netText = '$0';
+            if (net > 0) {
+                netClass = 'pos-val';
+                netText = `+$${net.toLocaleString()}`;
+            } else if (net < 0) {
+                netClass = 'neg-val';
+                netText = `-$${Math.abs(net).toLocaleString()}`;
+            }
+
+            rowsHtml += `
+                <tr>
+                    <td><strong>${escapeHtml(O)}</strong></td>
+                    <td>$${expense.toLocaleString()}</td>
+                    <td>$${received.toLocaleString()}</td>
+                    <td class="${netClass}">${netText}</td>
+                </tr>
+            `;
+        });
+
+        tbody.innerHTML = rowsHtml || '<tr><td colspan="4" style="text-align:center; color:#a0aec0;">無其他成員資料</td></tr>';
+
+        const totalNet = totalReceived - totalExpense;
+        let totalNetClass = 'zero-val';
+        let totalNetText = '$0';
+        if (totalNet > 0) {
+            totalNetClass = 'pos-val';
+            totalNetText = `+$${totalNet.toLocaleString()}`;
+        } else if (totalNet < 0) {
+            totalNetClass = 'neg-val';
+            totalNetText = `-$${Math.abs(totalNet).toLocaleString()}`;
+        }
+
+        tfoot.innerHTML = `
+            <tr>
+                <td>合計</td>
+                <td>$${totalExpense.toLocaleString()}</td>
+                <td>$${totalReceived.toLocaleString()}</td>
+                <td class="${totalNetClass}">${totalNetText}</td>
+            </tr>
+        `;
+    }
+
+    function onHideSettledChange() {
+        const hideCheckbox = document.getElementById('hide-settled-checkbox');
+        hideSettled = Boolean(hideCheckbox && hideCheckbox.checked);
+        renderFilteredAccounts();
+    }
+
+    function toggleSelectAccount(id, checked) {
+        if (isAdmin) return;
+        const key = String(id);
+        if (checked) {
+            selectedAccountIds.add(key);
+        } else {
+            selectedAccountIds.delete(key);
+        }
+        renderFilteredAccounts();
+    }
+
+    function clearBatchSelection() {
+        selectedAccountIds.clear();
+        renderFilteredAccounts();
+    }
+
+    function updateBatchSettleBar() {
+        const bar = document.getElementById('batch-settle-bar');
+        const info = document.getElementById('batch-settle-info');
+        if (!bar || !info) return;
+
+        if (isAdmin || selectedAccountIds.size === 0) {
+            bar.classList.add('hidden');
+            return;
+        }
+
+        const count = selectedAccountIds.size;
+        info.innerText = `已勾選 ${count} 筆項目`;
+        bar.classList.remove('hidden');
+    }
+
+    function getSelectedSettleItems() {
+        return rawAccountsData.filter(item => {
+            const idStr = String(item.id);
+            if (!selectedAccountIds.has(idStr) || item.settled) return false;
+            const from = item.fromUser || item.user;
+            const to = item.toUser || '';
+            return currentUser === from || currentUser === to;
+        });
+    }
+
+    function formatModalNetBadge(net) {
+        if (net > 0) {
+            return `<span class="modal-net-pill pos">+$${net.toLocaleString()}</span>`;
+        }
+        if (net < 0) {
+            return `<span class="modal-net-pill neg">-$${Math.abs(net).toLocaleString()}</span>`;
+        }
+        return '<span class="modal-net-pill zero">$0</span>';
+    }
+
+    function openSettleConfirmModal() {
+        if (isAdmin) return;
+        const selectedItems = getSelectedSettleItems();
+        if (selectedItems.length === 0) {
+            alert('請先勾選至少一筆尚未結清的帳目！');
+            return;
+        }
+
+        const modal = document.getElementById('settle-confirm-modal');
+        const itemsContainer = document.getElementById('settle-modal-items');
+        const summaryContainer = document.getElementById('settle-modal-summary');
+        if (!modal || !itemsContainer || !summaryContainer) return;
+
+        let totalOut = 0;
+        let totalIn = 0;
+        const byCounterparty = new Map();
+
+        itemsContainer.innerHTML = selectedItems.map(item => {
+            const from = item.fromUser || item.user;
+            const to = item.toUser || '';
+            const amount = Number(item.amount) || 0;
+            const noteText = item.note || '無備註';
+
+            const counterparty = (from === currentUser) ? (to || '其他') : from;
+            if (!byCounterparty.has(counterparty)) {
+                byCounterparty.set(counterparty, { out: 0, in: 0 });
+            }
+            const stat = byCounterparty.get(counterparty);
+
+            if (from === currentUser) {
+                stat.out += amount;
+                totalOut += amount;
+            }
+            if (to === currentUser) {
+                stat.in += amount;
+                totalIn += amount;
+            }
+
+            const mainLine = to
+                ? `<span class="user-tag">${escapeHtml(from)}</span> 要給 <span class="user-tag">${escapeHtml(to)}</span> <span class="amount-tag">${amount.toLocaleString()}</span> 元`
+                : `<span class="user-tag">${escapeHtml(from)}</span> 記了一筆 <span class="amount-tag">$${amount.toLocaleString()}</span>`;
+
+            return `
+                <div class="modal-item-card">
+                    <div class="modal-item-main">${mainLine}</div>
+                    <div class="modal-item-note">項目：<span class="note-tag">🏷️ ${escapeHtml(noteText)}</span></div>
+                    <div class="modal-item-meta">記錄者：${escapeHtml(item.user)} ｜ ${escapeHtml(item.time)}</div>
+                </div>
+            `;
+        }).join('');
+
+        const room = roomsData.find(r => r.id === currentRoomId);
+        const memberOrder = (room && Array.isArray(room.members)) ? room.members : [];
+        const counterparties = Array.from(byCounterparty.keys()).sort((a, b) => {
+            const idxA = memberOrder.indexOf(a);
+            const idxB = memberOrder.indexOf(b);
+            if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+            if (idxA !== -1) return -1;
+            if (idxB !== -1) return 1;
+            return a.localeCompare(b, 'zh-Hant');
+        });
+
+        const rowsHtml = counterparties.map(name => {
+            const { out, in: incoming } = byCounterparty.get(name);
+            const net = incoming - out;
+            return `
+                <tr>
+                    <td><strong>${escapeHtml(name)}</strong></td>
+                    <td>$${out.toLocaleString()}</td>
+                    <td>$${incoming.toLocaleString()}</td>
+                    <td class="modal-net-col">${formatModalNetBadge(net)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        const totalNet = totalIn - totalOut;
+        const footHtml = counterparties.length > 1
+            ? `
+                <tfoot>
+                    <tr>
+                        <td>合計</td>
+                        <td>$${totalOut.toLocaleString()}</td>
+                        <td>$${totalIn.toLocaleString()}</td>
+                        <td class="modal-net-col">${formatModalNetBadge(totalNet)}</td>
+                    </tr>
+                </tfoot>
+            `
+            : '';
+
+        summaryContainer.innerHTML = `
+            <div class="modal-summary-title">📊 明細統計（共 ${selectedItems.length} 筆項目）</div>
+            <div class="table-responsive">
+                <table class="modal-summary-table">
+                    <thead>
+                        <tr>
+                            <th>對象</th>
+                            <th>應付</th>
+                            <th>應收</th>
+                            <th class="modal-net-col">實收</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                    ${footHtml}
+                </table>
+            </div>
+        `;
+
+        modal.classList.remove('hidden');
+    }
+
+    function closeSettleConfirmModal(force = false) {
+        if (isBatchSettling && !force) return;
+        const modal = document.getElementById('settle-confirm-modal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function onModalBackdropClick(event) {
+        if (event.target && event.target.id === 'settle-confirm-modal') {
+            closeSettleConfirmModal();
+        }
+    }
+
+    async function confirmBatchSettle() {
+        if (isAdmin || isBatchSettling) return;
+        const selectedItems = getSelectedSettleItems();
+        if (selectedItems.length === 0) {
+            closeSettleConfirmModal(true);
+            return;
+        }
+
+        const confirmBtn = document.getElementById('modal-confirm-settle-btn');
+        const cancelBtn = document.getElementById('modal-cancel-btn');
+        isBatchSettling = true;
+        if (confirmBtn) {
+            confirmBtn.disabled = true;
+            confirmBtn.innerText = '結清中...';
+        }
+        if (cancelBtn) cancelBtn.disabled = true;
+
+        try {
+            const res = await fetch('/api/accounts/batch-settle', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    ids: selectedItems.map(item => item.id),
+                    currentUser
+                })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                selectedAccountIds.clear();
+                closeSettleConfirmModal(true);
+                await loadAccounts();
+            } else {
+                alert(data.message || '批次結清失敗');
+            }
+        } catch (err) {
+            alert('批次結清失敗，請檢查網路連線');
+        } finally {
+            isBatchSettling = false;
+            if (confirmBtn) {
+                confirmBtn.disabled = false;
+                confirmBtn.innerText = '確認結清';
+            }
+            if (cancelBtn) cancelBtn.disabled = false;
+        }
+    }
+
+    function renderFilteredAccounts() {
+        const listDiv = document.getElementById('accounts-list');
+        if (!listDiv) return;
+
+        let filtered = rawAccountsData;
+        if (currentSelectedTab !== 'ALL') {
+            filtered = rawAccountsData.filter(item => {
+                const from = item.fromUser || item.user;
+                const to = item.toUser || '';
+                return from === currentSelectedTab || to === currentSelectedTab;
+            });
+        }
+
+        const tabMatchCount = filtered.length;
+        if (!isAdmin && hideSettled) {
+            filtered = filtered.filter(item => !item.settled);
+        }
+
+        // 只保留目前畫面中仍可勾選結清的項目 ID，避免隱藏或已結清項目殘留選取狀態
+        const selectableIds = new Set();
+        if (!isAdmin) {
+            filtered.forEach(item => {
+                const from = item.fromUser || item.user;
+                const to = item.toUser || '';
+                const isRelevant = (currentUser === from || currentUser === to);
+                if (!item.settled && isRelevant) {
+                    selectableIds.add(String(item.id));
+                }
+            });
+        }
+        for (const id of Array.from(selectedAccountIds)) {
+            if (!selectableIds.has(id)) {
+                selectedAccountIds.delete(id);
+            }
+        }
+        updateBatchSettleBar();
+
+        if (!Array.isArray(filtered) || filtered.length === 0) {
+            if (!isAdmin && hideSettled && tabMatchCount > 0) {
+                if (currentSelectedTab === 'ALL') {
+                    listDiv.innerHTML = '<p style="text-align:center; color:#a0aec0; padding: 24px 0;">目前沒有未結清的帳目紀錄</p>';
+                } else {
+                    listDiv.innerHTML = `<p style="text-align:center; color:#a0aec0; padding: 24px 0;">與「${escapeHtml(currentSelectedTab)}」相關的帳目皆已結清</p>`;
+                }
+            } else if (currentSelectedTab === 'ALL') {
+                listDiv.innerHTML = '<p style="text-align:center; color:#a0aec0; padding: 24px 0;">此空間目前沒有任何帳目紀錄</p>';
+            } else {
+                listDiv.innerHTML = `<p style="text-align:center; color:#a0aec0; padding: 24px 0;">目前沒有與「${escapeHtml(currentSelectedTab)}」相關的帳目紀錄</p>`;
+            }
+            return;
+        }
+
+        listDiv.innerHTML = filtered.map(item => {
+            const from = item.fromUser || item.user;
+            const to = item.toUser || '';
+            const noteText = item.note || '無備註';
+            const idStr = String(item.id);
+            
+            // 檢查當前登入者是否為該筆帳目的相關兩位成員之一，或是管理員
+            const isRelevant = isAdmin || (currentUser === from || currentUser === to);
+            const canSelectForSettle = !isAdmin && !item.settled && isRelevant;
+            const isSelected = canSelectForSettle && selectedAccountIds.has(idStr);
+
+            let selectCheckboxHtml = '';
+            if (!isAdmin) {
+                let selectTitle = '勾選以加入批次結清';
+                if (item.settled) {
+                    selectTitle = '此項目已結清';
+                } else if (!isRelevant) {
+                    selectTitle = `只有相關的兩位成員（${escapeHtml(from)} 或 ${escapeHtml(to)}）才能勾選結清`;
+                }
+                selectCheckboxHtml = `
+                    <div class="item-select-wrap">
+                        <input type="checkbox"
+                               class="item-select-checkbox"
+                               ${isSelected ? 'checked' : ''}
+                               ${canSelectForSettle ? '' : 'disabled'}
+                               title="${selectTitle}"
+                               aria-label="選取此筆帳目進行結清"
+                               onchange="toggleSelectAccount('${escapeHtml(idStr)}', this.checked)">
+                    </div>
+                `;
+            }
+
+            const statementMainHtml = to 
+                ? `<span class="user-tag">${escapeHtml(from)}</span> 要給 <span class="user-tag">${escapeHtml(to)}</span> <span class="amount-tag">${item.amount}</span> 元`
+                : `<span class="user-tag">${escapeHtml(from)}</span> 記了一筆 <span class="amount-tag">$${item.amount}</span>`;
+
+            const checkboxHtml = isRelevant
+                ? `<label class="settle-check" title="點擊切換結清狀態">
+                       <input type="checkbox" ${item.settled ? 'checked' : ''} onchange="toggleSettled('${item.id}', this.checked)"> 已結清
+                   </label>`
+                : `<label class="settle-check disabled" title="只有相關的兩位成員（${escapeHtml(from)} 或 ${escapeHtml(to)}）可以變更結清狀態">
+                       <input type="checkbox" ${item.settled ? 'checked' : ''} disabled> 已結清
+                   </label>`;
+
+            const deleteBtnHtml = isAdmin 
+                ? `<button class="delete-btn" onclick="deleteAccount('${item.id}')" title="管理員刪除此紀錄">🗑️ 刪除</button>`
+                : '';
+
+            return `
+                <div class="item-card ${item.settled ? 'settled' : ''} ${isSelected ? 'selected-for-settle' : ''}">
+                    ${selectCheckboxHtml}
+                    <div class="item-content">
+                        <div class="statement-main">${statementMainHtml}</div>
+                        <div class="statement-item-line">
+                            <span class="item-lead-text">項目是：</span>
+                            <span class="note-tag">🏷️ ${escapeHtml(noteText)}</span>
+                        </div>
+                        <div class="meta">記錄者：${escapeHtml(item.user)} ｜ ${escapeHtml(item.time)}</div>
+                    </div>
+                    <div class="card-actions">
+                        ${checkboxHtml}
+                        ${deleteBtnHtml}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function addAccount() {
+        const fromUser = document.getElementById('from-user-select').value;
+        const toUser = document.getElementById('to-user-select').value;
+        const amountInput = document.getElementById('amount');
+        const noteInput = document.getElementById('note');
+        const amount = amountInput.value.trim();
+        const note = noteInput.value.trim();
+
+        if (!amount || Number(amount) <= 0) {
+            alert('請填寫正確的金額！');
+            amountInput.focus();
+            return;
+        }
+
+        if (fromUser === toUser) {
+            alert('付款人與收款人不能是同一位成員！');
+            return;
+        }
+
+        // 檢查兩位成員至少有一位是登入者本人（管理員除外）
+        if (!isAdmin && fromUser !== currentUser && toUser !== currentUser) {
+            alert('不可以幫別人記帳');
+            return;
+        }
+
+        // 項目為必填
+        if (!note) {
+            alert('項目為必填，請輸入項目說明！');
+            noteInput.focus();
+            return;
+        }
+
+        try {
+            const res = await fetch('/api/accounts', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    roomId: currentRoomId, 
+                    user: currentUser, 
+                    fromUser, 
+                    toUser, 
+                    amount, 
+                    note 
+                })
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                amountInput.value = '';
+                noteInput.value = '';
+                updateFormMemberSelectors();
+                loadAccounts();
+            } else {
+                alert(data.message || '新增失敗');
+            }
+        } catch (err) {
+            alert('新增失敗，請檢查網路連線');
+        }
+    }
+
+    async function toggleSettled(id, settled) {
+        try {
+            const res = await fetch(`/api/accounts/${id}`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ 
+                    settled, 
+                    currentUser,
+                    adminPassword: isAdmin ? 'iamadmin' : ''
+                })
+            });
+            const data = await res.json();
+            if (!data.success) {
+                alert(data.message || '更新狀態失敗');
+            }
+            loadAccounts();
+        } catch (err) {
+            alert('更新狀態失敗，請檢查網路連線');
+            loadAccounts();
+        }
+    }
+
+    async function deleteAccount(id) {
+        if (!confirm('確定要刪除這筆帳目紀錄嗎？此動作無法復原。')) {
+            return;
+        }
+        try {
+            const res = await fetch(`/api/accounts/${id}`, {
+                method: 'DELETE',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ adminPassword: 'iamadmin' })
+            });
+            const data = await res.json();
+            if (data.success) {
+                loadAccounts();
+            } else {
+                alert(data.message || '刪除失敗');
+            }
+        } catch (err) {
+            alert('刪除失敗，請檢查網路連線');
+        }
+    }
+
+    function escapeHtml(text) {
+        if (!text) return '';
+        const map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text.toString().replace(/[&<>"']/g, m => map[m]);
+    }
+</script>
+
+</body>
+</html>
